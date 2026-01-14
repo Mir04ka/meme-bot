@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS memes(
+    id SERIAL PRIMARY KEY,
+    file_ids TEXT[] NOT NULL,
+    is_photo BOOLEAN DEFAULT TRUE,
+    posted BOOLEAN DEFAULT FALSE
+);
