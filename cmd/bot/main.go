@@ -14,11 +14,6 @@ import (
 )
 
 func main() {
-	//err := godotenv.Load()
-	//if err != nil {
-	//	log.Fatal(".env not loaded")
-	//}
-
 	botToken := os.Getenv("BOT_TOKEN")
 	adminIDstr := os.Getenv("ADMIN_ID")
 	channelIDstr := os.Getenv("CHANNEL_ID")

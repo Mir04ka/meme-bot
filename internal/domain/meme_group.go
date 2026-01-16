@@ -1,6 +1,8 @@
 package domain
 
-import "sync"
+import (
+	"sync"
+)
 
 type GroupStateType struct {
 	mu           sync.Mutex
@@ -33,21 +35,21 @@ func AddToGroup(fileId string, isPhoto bool) ([]string, bool) {
 	GroupState.mu.Lock()
 	defer GroupState.mu.Unlock()
 
-	if IsGroupMode && isPhoto != GroupState.isPhotoGroup && len(GroupState.memeGroup) > 0 {
-		var oldGroup = GroupState.memeGroup
-		var oldIsPhoto = GroupState.isPhotoGroup
+	if IsGroupMode {
+		if isPhoto != GroupState.isPhotoGroup && len(GroupState.memeGroup) > 0 {
+			var oldGroup = GroupState.memeGroup
+			var oldIsPhoto = GroupState.isPhotoGroup
+
+			GroupState.isPhotoGroup = isPhoto
+			GroupState.memeGroup = []string{}
+			GroupState.memeGroup = append(GroupState.memeGroup, fileId)
+
+			return oldGroup, oldIsPhoto
+		}
 
 		GroupState.isPhotoGroup = isPhoto
-		GroupState.memeGroup = []string{}
 		GroupState.memeGroup = append(GroupState.memeGroup, fileId)
-
-		return oldGroup, oldIsPhoto
 	}
-
-	IsGroupMode = true
-	GroupState.isPhotoGroup = isPhoto
-	GroupState.memeGroup = []string{}
-	GroupState.memeGroup = append(GroupState.memeGroup, fileId)
 
 	return []string{}, false
 }
@@ -58,8 +60,9 @@ func CloseGroup() ([]string, bool) {
 
 	if IsGroupMode && len(GroupState.memeGroup) > 0 {
 		IsGroupMode = false
+		oldFileIDs := GroupState.memeGroup
 		GroupState.memeGroup = []string{}
-		return GroupState.memeGroup, GroupState.isPhotoGroup
+		return oldFileIDs, GroupState.isPhotoGroup
 	}
 
 	return []string{}, false
