@@ -9,7 +9,7 @@ import (
 
 func Scheduler(ctx context.Context, job func(context.Context) error) {
 	for {
-		nextTime := database.GetNearestPostingTime()
+		nextTime := database.GetNextPosingTime()
 		log.Printf("Scheduling next posting time: %v", nextTime)
 
 		delay := time.Until(nextTime)

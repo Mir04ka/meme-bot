@@ -54,17 +54,19 @@ func MemeJustSent() error {
 }
 
 func GetNextPosingTime() time.Time {
+	var todayDate = time.Date(time.Now().In(loc).Year(), time.Now().In(loc).Month(), time.Now().In(loc).Day(), 0, 0, 0, 0, loc).Unix()
+
 	if lastPostTime == 0 {
 		t := MustGetLastTimestamp(0)
 		if t == 0 {
-			return time.Unix(clampInt(time.Date(0, 0, 0, time.Now().In(loc).Hour(), time.Now().In(loc).Minute(), time.Now().In(loc).Second(), 0, loc).Unix(), minDayPostTime, maxDayPostTime), 0)
+			return time.Unix(clampInt(time.Now().In(loc).Unix(), todayDate+minDayPostTime, todayDate+maxDayPostTime), 0)
 		}
 		lastPostTime = t
 	}
 
 	dt, tm := timestampToDateAndTime(lastPostTime)
 	if tm.Unix()+minDelay < maxDayPostTime {
-		return time.Unix(clampInt(randInt64(tm.Unix()+minDelay, tm.Unix()+maxDelay), minDayPostTime, maxDayPostTime), 0)
+		return time.Unix(clampInt(dt.Unix()+randInt64(tm.Unix()+minDelay, tm.Unix()+maxDelay), dt.Unix()+minDayPostTime, dt.Unix()+maxDayPostTime), 0)
 	}
 	return dt.AddDate(0, 0, 1).Add(time.Duration(randInt64(minDayPostTime, minDayPostTime+maxDelay)) * time.Second)
 }

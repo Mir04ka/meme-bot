@@ -1,6 +1,7 @@
 package database
 
 import (
+	"log"
 	"os"
 	"strconv"
 )
@@ -12,6 +13,7 @@ func SaveLastTimestamp(timestamp int64) error {
 	if err != nil {
 		return err
 	}
+	log.Println("Saved last post time")
 	return nil
 }
 
@@ -24,5 +26,6 @@ func MustGetLastTimestamp(rollbackValue int64) int64 {
 	if err != nil {
 		return rollbackValue
 	}
+	log.Println("Loaded last post time")
 	return ts
 }
