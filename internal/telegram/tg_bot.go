@@ -34,6 +34,7 @@ func Init(ctx context.Context, token string, adminID int64, channelID int64) {
 	b.RegisterHandler(bot.HandlerTypeMessageText, "/group", bot.MatchTypeExact, groupHandler)
 	b.RegisterHandler(bot.HandlerTypeMessageText, "/close", bot.MatchTypeExact, closeGroupHandler)
 	b.RegisterHandler(bot.HandlerTypeMessageText, "/memes", bot.MatchTypeExact, showMemesHandler)
+	b.RegisterHandler(bot.HandlerTypeMessageText, "/left", bot.MatchTypeExact, showMemesLeftCountHandler)
 
 	mb = MemeBot{
 		ctx: ctx,

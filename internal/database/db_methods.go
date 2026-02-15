@@ -106,3 +106,24 @@ func GetNotPostedMemes(ctx context.Context, offset int, sortDesc bool) ([]domain
 
 	return memes, nil
 }
+
+func GetNotPostedMemesCount(ctx context.Context) (int, error) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+
+	var count int
+
+	err = tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM memes
+		WHERE posted = FALSE
+	`).Scan(&count)
+
+	if err != nil {
+		return 0, err
+	}
+
+	return count, tx.Commit(ctx)
+}

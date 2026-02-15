@@ -2,9 +2,11 @@ package telegram
 
 import (
 	"context"
+	"math"
 	"meme-bot/internal/database"
 	"meme-bot/internal/domain"
 	"sort"
+	"strconv"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -74,6 +76,18 @@ func showMemesHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
 			Text:   "No not posted memes left",
 		})
 	}
+}
+
+func showMemesLeftCountHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
+	count, err := database.GetNotPostedMemesCount(ctx)
+	if err != nil {
+		SendToAdmin(err.Error())
+	}
+
+	minDays := math.Floor(float64(count) / 14.0)
+	maxDays := math.Floor(float64(count) / 5.0)
+
+	SendToAdmin("Memes left: " + strconv.Itoa(count) + " (" + strconv.Itoa(int(minDays)) + "-" + strconv.Itoa(int(maxDays)) + " days)")
 }
 
 func handler(ctx context.Context, b *bot.Bot, update *models.Update) {
