@@ -8,22 +8,12 @@ import (
 )
 
 func Scheduler(ctx context.Context, job func(context.Context) error) {
-	for {
-		nextTime := database.GetNextPosingTime()
-		log.Printf("Scheduling next posting time: %v", nextTime)
+	nextTime := database.GetNextPosingTime()
+	log.Printf("Scheduling next posting time: %v", nextTime)
+	timer := time.NewTimer(time.Duration(nextTime.Unix()) * time.Second)
 
-		delay := time.Until(nextTime)
-		if delay < 0 {
-			delay = time.Second
-		}
-
-		select {
-		case <-time.After(delay):
-			if err := job(ctx); err != nil {
-				log.Println(err)
-			}
-		case <-ctx.Done():
-			return
-		}
+	<-timer.C
+	if err := job(ctx); err != nil {
+		log.Println(err)
 	}
 }

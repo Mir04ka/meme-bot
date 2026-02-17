@@ -84,7 +84,7 @@ func showMemesLeftCountHandler(ctx context.Context, b *bot.Bot, _ *models.Update
 		SendToAdmin(err.Error())
 	}
 
-	days := math.Floor(float64(count) / 14.0)
+	days := math.Floor(float64(count) / 7.0)
 
 	SendToAdmin("Memes left: " + strconv.Itoa(count) + " (" + strconv.Itoa(int(days)) + " days)")
 }

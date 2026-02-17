@@ -24,12 +24,9 @@ func GetNextPosingTime() time.Time {
 
 	for i, t := range timeKeys {
 		if tm.Unix() < t {
-			if i == len(timeKeys)-1 {
-				return dt.AddDate(0, 0, 1).Add(time.Duration(randInt64(timeKeys[0], timeKeys[0]+maxInterval)))
-			}
-			return dt.Add(time.Duration(randInt64(timeKeys[i], timeKeys[i]+maxInterval)))
+			return dt.Add(time.Duration(randInt64(timeKeys[i], timeKeys[i]+maxInterval)) * time.Second)
 		}
 	}
 
-	return time.Now().In(loc)
+	return dt.AddDate(0, 0, 1).Add(time.Duration(randInt64(timeKeys[0], timeKeys[0]+maxInterval)) * time.Second)
 }
