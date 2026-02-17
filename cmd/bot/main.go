@@ -57,12 +57,12 @@ func timerTriggered(ctx context.Context) error {
 
 	telegram.SendMeme(fileIDs, isPhoto)
 
-	err = database.MemeJustSent()
 	if err != nil {
 		telegram.SendToAdmin(err.Error())
 	}
 
 	nextMemeTime := database.GetNextPosingTime()
+	log.Printf("NextMemeTime: %s", nextMemeTime)
 
 	delay := time.Until(nextMemeTime)
 	if delay < 0 {
