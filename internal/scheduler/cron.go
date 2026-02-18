@@ -10,7 +10,7 @@ import (
 func Scheduler(ctx context.Context, job func(context.Context) error) {
 	nextTime := database.GetNextPosingTime()
 	log.Printf("Scheduling next posting time: %v", nextTime)
-	timer := time.NewTimer(time.Duration(nextTime.Unix()) * time.Second)
+	timer := time.NewTimer(time.Until(nextTime))
 
 	<-timer.C
 	if err := job(ctx); err != nil {
