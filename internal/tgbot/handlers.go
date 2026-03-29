@@ -1,9 +1,8 @@
-package telegram
+package tgbot
 
 import (
 	"context"
 	"math"
-	"meme-bot/internal/database"
 	"meme-bot/internal/domain"
 	"sort"
 	"strconv"
@@ -12,7 +11,7 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-func groupHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
+func (tb *TelegramBot) groupHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
 	prevGroup, prevIsPhoto := domain.OpenGroup()
 
 	if len(prevGroup) > 0 {
@@ -20,7 +19,13 @@ func groupHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
 			ChatID: cfg.AdminID,
 			Text:   "🅿️ Prev group closed. New group opened",
 		})
-		err := database.InsertMeme(ctx, prevGroup, prevIsPhoto)
+		memeInstance := domain.Meme{
+			ID:          0,
+			FileIDs:     prevGroup,
+			IsPhoto:     prevIsPhoto,
+			Prioritized: false,
+		}
+		err := tb.repo.Add(ctx, memeInstance)
 		if err != nil {
 			_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 				ChatID: cfg.AdminID,
@@ -35,11 +40,17 @@ func groupHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
 	}
 }
 
-func closeGroupHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
+func (tb *TelegramBot) closeGroupHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
 	prevGroup, prevIsPhoto := domain.CloseGroup()
 
 	if len(prevGroup) > 0 {
-		err := database.InsertMeme(ctx, prevGroup, prevIsPhoto)
+		memeInstance := domain.Meme{
+			ID:          0,
+			FileIDs:     prevGroup,
+			IsPhoto:     prevIsPhoto,
+			Prioritized: false,
+		}
+		err := tb.repo.Add(ctx, memeInstance)
 		if err != nil {
 			_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 				ChatID: cfg.AdminID,
@@ -54,21 +65,15 @@ func closeGroupHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
 	})
 }
 
-func showMemesHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
-	//args := strings.Fields(u.Message.Text) args = args[1:]
-	//initTime, err := strconv.ParseInt(args[0], 10, 64)
-	//if err != nil {
-	//	SendToAdmin(err.Error())
-	//}
-
-	memes, err := database.GetNotPostedMemes(ctx, 0, true)
+func (tb *TelegramBot) showMemesHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
+	memes, err := tb.repo.GetNotPostedMemes(ctx, 0, true)
 	if err != nil {
-		SendToAdmin(err.Error())
+		_ = tb.SendError(err.Error())
 	}
 
 	if len(memes) > 0 {
 		for _, meme := range memes {
-			SendMemeToAdmin(meme.FileIDs, meme.IsPhoto)
+			_ = tb.SendMemeToAdmin(meme)
 		}
 	} else {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
@@ -78,18 +83,18 @@ func showMemesHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
 	}
 }
 
-func showMemesLeftCountHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
-	count, err := database.GetNotPostedMemesCount(ctx)
+func (tb *TelegramBot) showMemesLeftCountHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
+	count, err := tb.repo.GetNotPostedMemesCount(ctx)
 	if err != nil {
-		SendToAdmin(err.Error())
+		_ = tb.SendError(err.Error())
 	}
 
 	days := math.Floor(float64(count) / 7.0)
 
-	SendToAdmin("Memes left: " + strconv.Itoa(count) + " (" + strconv.Itoa(int(days)) + " days)")
+	_ = tb.SendError("Memes left: " + strconv.Itoa(count) + " (" + strconv.Itoa(int(days)) + " days)")
 }
 
-func handler(ctx context.Context, b *bot.Bot, update *models.Update) {
+func (tb *TelegramBot) handler(ctx context.Context, b *bot.Bot, update *models.Update) {
 	msg := update.Message
 	if msg == nil {
 		return
@@ -106,7 +111,13 @@ func handler(ctx context.Context, b *bot.Bot, update *models.Update) {
 				prevGroup, prevIsPhoto := domain.AddToGroup(fileID, true)
 
 				if len(prevGroup) > 0 {
-					err := database.InsertMeme(ctx, prevGroup, prevIsPhoto)
+					memeInstance := domain.Meme{
+						ID:          0,
+						FileIDs:     prevGroup,
+						IsPhoto:     prevIsPhoto,
+						Prioritized: false,
+					}
+					err := tb.repo.Add(ctx, memeInstance)
 					if err != nil {
 						_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 							ChatID: cfg.AdminID,
@@ -115,7 +126,13 @@ func handler(ctx context.Context, b *bot.Bot, update *models.Update) {
 					}
 				}
 			} else {
-				err := database.InsertMeme(ctx, []string{fileID}, true)
+				memeInstance := domain.Meme{
+					ID:          0,
+					FileIDs:     []string{fileID},
+					IsPhoto:     true,
+					Prioritized: false,
+				}
+				err := tb.repo.Add(ctx, memeInstance)
 				if err != nil {
 					_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 						ChatID: cfg.AdminID,
@@ -132,7 +149,13 @@ func handler(ctx context.Context, b *bot.Bot, update *models.Update) {
 				prevGroup, prevIsPhoto := domain.AddToGroup(fileID, false)
 
 				if len(prevGroup) > 0 {
-					err := database.InsertMeme(ctx, prevGroup, prevIsPhoto)
+					memeInstance := domain.Meme{
+						ID:          0,
+						FileIDs:     prevGroup,
+						IsPhoto:     prevIsPhoto,
+						Prioritized: false,
+					}
+					err := tb.repo.Add(ctx, memeInstance)
 					if err != nil {
 						_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 							ChatID: cfg.AdminID,
@@ -141,7 +164,13 @@ func handler(ctx context.Context, b *bot.Bot, update *models.Update) {
 					}
 				}
 			} else {
-				err := database.InsertMeme(ctx, []string{fileID}, false)
+				memeInstance := domain.Meme{
+					ID:          0,
+					FileIDs:     []string{fileID},
+					IsPhoto:     false,
+					Prioritized: false,
+				}
+				err := tb.repo.Add(ctx, memeInstance)
 				if err != nil {
 					_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 						ChatID: cfg.AdminID,

@@ -7,13 +7,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var pool *pgxpool.Pool
-var loc *time.Location
-
-func NewDB(ctx context.Context, connectingString string) error {
+func New(ctx context.Context, connectingString string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(connectingString)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	cfg.MaxConns = 10
@@ -21,19 +18,13 @@ func NewDB(ctx context.Context, connectingString string) error {
 
 	pl, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if err := pl.Ping(ctx); err != nil {
 		pl.Close()
-		return err
+		return nil, err
 	}
 
-	pool = pl
-
-	return nil
-}
-
-func Init() {
-	loc, _ = time.LoadLocation("Europe/Moscow")
+	return pl, nil
 }

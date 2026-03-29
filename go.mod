@@ -7,6 +7,7 @@ toolchain go1.24.10
 require (
 	github.com/go-telegram/bot v1.17.0
 	github.com/jackc/pgx/v5 v5.8.0
+	github.com/robfig/cron/v3 v3.0.1
 )
 
 require (

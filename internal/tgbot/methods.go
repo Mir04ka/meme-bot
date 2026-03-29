@@ -1,17 +1,18 @@
-package telegram
+package tgbot
 
 import (
 	"log"
+	"meme-bot/internal/domain"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 )
 
-func SendMeme(fileIDs []string, isPhoto bool) {
+func (tb *TelegramBot) PostMeme(meme *domain.Meme) error {
 	var media []models.InputMedia
 
-	if isPhoto {
-		for _, fileID := range fileIDs {
+	if meme.IsPhoto {
+		for _, fileID := range meme.FileIDs {
 			item := &models.InputMediaPhoto{
 				Media: fileID,
 			}
@@ -19,7 +20,7 @@ func SendMeme(fileIDs []string, isPhoto bool) {
 			media = append(media, item)
 		}
 	} else {
-		for _, fileID := range fileIDs {
+		for _, fileID := range meme.FileIDs {
 			item := &models.InputMediaVideo{
 				Media: fileID,
 			}
@@ -28,22 +29,23 @@ func SendMeme(fileIDs []string, isPhoto bool) {
 		}
 	}
 
-	_, err := mb.bot.SendMediaGroup(mb.ctx, &bot.SendMediaGroupParams{
+	_, err := tb.bot.SendMediaGroup(tb.ctx, &bot.SendMediaGroupParams{
 		ChatID: cfg.ChannelID,
 		Media:  media,
 	})
 	if err != nil {
-		SendToAdmin(err.Error())
 		log.Printf("SendPhoto error: %s", err)
-		return
+		return err
 	}
+
+	return nil
 }
 
-func SendMemeToAdmin(fileIDs []string, isPhoto bool) {
+func (tb *TelegramBot) SendMemeToAdmin(meme domain.Meme) error {
 	var media []models.InputMedia
 
-	if isPhoto {
-		for _, fileID := range fileIDs {
+	if meme.IsPhoto {
+		for _, fileID := range meme.FileIDs {
 			item := &models.InputMediaPhoto{
 				Media: fileID,
 			}
@@ -51,7 +53,7 @@ func SendMemeToAdmin(fileIDs []string, isPhoto bool) {
 			media = append(media, item)
 		}
 	} else {
-		for _, fileID := range fileIDs {
+		for _, fileID := range meme.FileIDs {
 			item := &models.InputMediaVideo{
 				Media: fileID,
 			}
@@ -60,19 +62,22 @@ func SendMemeToAdmin(fileIDs []string, isPhoto bool) {
 		}
 	}
 
-	_, err := mb.bot.SendMediaGroup(mb.ctx, &bot.SendMediaGroupParams{
+	_, err := tb.bot.SendMediaGroup(tb.ctx, &bot.SendMediaGroupParams{
 		ChatID: cfg.AdminID,
 		Media:  media,
 	})
 	if err != nil {
 		log.Printf("SendPhoto error: %s", err)
-		return
+		return err
 	}
+
+	return nil
 }
 
-func SendToAdmin(text string) {
-	_, _ = mb.bot.SendMessage(mb.ctx, &bot.SendMessageParams{
+func (tb *TelegramBot) SendError(text string) error {
+	_, err := tb.bot.SendMessage(tb.ctx, &bot.SendMessageParams{
 		ChatID: cfg.AdminID,
 		Text:   text,
 	})
+	return err
 }

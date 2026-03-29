@@ -1,15 +1,27 @@
-package database
+package repository
 
 import (
 	"context"
 	"log"
 	"meme-bot/internal/domain"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func InsertMeme(ctx context.Context, fileIDs []string, isPhoto bool) error {
-	log.Println("InsertMeme: ", len(fileIDs))
+type MemeRepositoryImpl struct {
+	pool *pgxpool.Pool
+}
 
-	tx, err := pool.Begin(ctx)
+func NewMemeRepositoryImpl(pool *pgxpool.Pool) *MemeRepositoryImpl {
+	return &MemeRepositoryImpl{
+		pool: pool,
+	}
+}
+
+func (r *MemeRepositoryImpl) Add(ctx context.Context, meme domain.Meme) error {
+	log.Println("InsertMeme: ", len(meme.FileIDs))
+
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -18,7 +30,7 @@ func InsertMeme(ctx context.Context, fileIDs []string, isPhoto bool) error {
 	_, err = tx.Exec(ctx, `
 		INSERT INTO memes (file_ids, is_photo)
 		VALUES ($1, $2)
-	`, fileIDs, isPhoto)
+	`, meme.FileIDs, meme.IsPhoto)
 
 	if err != nil {
 		return err
@@ -27,10 +39,10 @@ func InsertMeme(ctx context.Context, fileIDs []string, isPhoto bool) error {
 	return tx.Commit(ctx)
 }
 
-func GetCurrentMemeAndMarkAsPosted(ctx context.Context) ([]string, bool, error) {
-	tx, err := pool.Begin(ctx)
+func (r *MemeRepositoryImpl) GetNextMemeAndMarkAsPosted(ctx context.Context) (*domain.Meme, error) {
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return []string{}, false, err
+		return nil, err
 	}
 	defer tx.Rollback(ctx)
 
@@ -43,7 +55,7 @@ func GetCurrentMemeAndMarkAsPosted(ctx context.Context) ([]string, bool, error) 
 		WHERE id = (
 		  SELECT id FROM memes
 		  WHERE posted = FALSE
-		  ORDER BY id ASC
+		  ORDER BY prioritized DESC, id ASC
 		  LIMIT 1
 		  FOR UPDATE
 		)
@@ -51,21 +63,28 @@ func GetCurrentMemeAndMarkAsPosted(ctx context.Context) ([]string, bool, error) 
 	`).Scan(&memeGroup, &isPhotoGroup)
 
 	if err != nil {
-		return []string{}, false, err
+		return nil, err
 	}
 
-	return memeGroup, isPhotoGroup, tx.Commit(ctx)
+	memeInstance := &domain.Meme{
+		ID:          0,
+		FileIDs:     memeGroup,
+		IsPhoto:     isPhotoGroup,
+		Prioritized: false,
+	}
+
+	return memeInstance, tx.Commit(ctx)
 }
 
-func GetNotPostedMemes(ctx context.Context, offset int, sortDesc bool) ([]domain.MemeType, error) {
-	tx, err := pool.Begin(ctx)
+func (r *MemeRepositoryImpl) GetNotPostedMemes(ctx context.Context, offset int, sortDesc bool) ([]domain.Meme, error) {
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
 
 	query := `
-		SELECT id, file_ids, is_photo FROM memes
+		SELECT id, file_ids, is_photo, prioritized FROM memes
 		WHERE posted = FALSE AND id > $1
 		ORDER BY id ASC
 		LIMIT 5
@@ -73,7 +92,7 @@ func GetNotPostedMemes(ctx context.Context, offset int, sortDesc bool) ([]domain
 
 	if sortDesc {
 		query = `
-		SELECT id, file_ids, is_photo FROM memes
+		SELECT id, file_ids, is_photo, prioritized FROM memes
 		WHERE posted = FALSE AND id > $1
 		ORDER BY id DESC 
 		LIMIT 5
@@ -86,11 +105,11 @@ func GetNotPostedMemes(ctx context.Context, offset int, sortDesc bool) ([]domain
 	}
 	defer rows.Close()
 
-	var memes []domain.MemeType
+	var memes []domain.Meme
 
 	for rows.Next() {
-		var m domain.MemeType
-		if err := rows.Scan(&m.ID, &m.FileIDs, &m.IsPhoto); err != nil {
+		var m domain.Meme
+		if err := rows.Scan(&m.ID, &m.FileIDs, &m.IsPhoto, &m.Prioritized); err != nil {
 			return nil, err
 		}
 		memes = append(memes, m)
@@ -107,8 +126,8 @@ func GetNotPostedMemes(ctx context.Context, offset int, sortDesc bool) ([]domain
 	return memes, nil
 }
 
-func GetNotPostedMemesCount(ctx context.Context) (int, error) {
-	tx, err := pool.Begin(ctx)
+func (r *MemeRepositoryImpl) GetNotPostedMemesCount(ctx context.Context) (int, error) {
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return 0, err
 	}

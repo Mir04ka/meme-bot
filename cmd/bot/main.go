@@ -3,13 +3,18 @@ package main
 import (
 	"context"
 	"log"
+	"meme-bot/internal/config"
 	"meme-bot/internal/database"
+	"meme-bot/internal/repository"
 	"meme-bot/internal/scheduler"
-	"meme-bot/internal/telegram"
+	"meme-bot/internal/service"
+	"meme-bot/internal/tgbot"
 	"os"
 	"os/signal"
 	"strconv"
 	"syscall"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -34,27 +39,22 @@ func main() {
 	defer cancel()
 
 	log.Println("Initializing DB...")
-	database.Init()
-	err = database.NewDB(ctx, os.Getenv("DB_STRING"))
+	var pool *pgxpool.Pool
+	pool, err = database.New(ctx, os.Getenv("DB_STRING"))
 	if err != nil {
 		log.Fatalf("database.NewDB error: %s", err)
 	}
 
-	telegram.Init(ctx, botToken, adminID, channelID)
-
-	go scheduler.Scheduler(ctx, timerTriggered)
-
-	telegram.Run(ctx)
-}
-
-func timerTriggered(ctx context.Context) error {
-	fileIDs, isPhoto, err := database.GetCurrentMemeAndMarkAsPosted(ctx)
-	if err != nil {
-		log.Printf("GetCurrentMemeAndMarkAsPosted error: %s", err)
-		telegram.SendToAdmin(err.Error())
-	}
-
-	telegram.SendMeme(fileIDs, isPhoto)
-
-	return nil
+	memeRepo := repository.NewMemeRepositoryImpl(pool)
+	telegramBot := tgbot.New(
+		ctx,
+		config.BotConfig{
+			Token:     botToken,
+			AdminID:   adminID,
+			ChannelID: channelID,
+		},
+		memeRepo,
+	)
+	memeService := service.New(memeRepo, telegramBot)
+	scheduler.Start(ctx, memeService.PostNextMeme, telegramBot)
 }

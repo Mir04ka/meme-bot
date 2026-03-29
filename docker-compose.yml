@@ -25,14 +25,16 @@ services:
     volumes:
       - ./migrations:/app/migrations
     command: >
-      sh -c "
-      echo 'Waiting for postgres...' &&
-      until pg_isready -h postgres -U ${POSTGRES_USER}; do sleep 1; done &&
-      echo 'Running migrations...' &&
-      migrate -database ${DB_STRING} -path /app/migrations up &&
-      echo 'Starting bot...' &&
-      ./meme-bot
-      "
+      sh -c "./meme-bot"
+#    command: >
+#      sh -c "
+#      echo 'Waiting for postgres...' &&
+#      until pg_isready -h postgres -U ${POSTGRES_USER}; do sleep 1; done &&
+#      echo 'Running migrations...' &&
+#      migrate -database ${DB_STRING} -path /app/migrations up &&
+#      echo 'Starting bot...' &&
+#      ./meme-bot
+#      "
     restart: unless-stopped
 
 volumes:
