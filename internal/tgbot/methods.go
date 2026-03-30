@@ -3,6 +3,7 @@ package tgbot
 import (
 	"log"
 	"meme-bot/internal/domain"
+	"strconv"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -47,7 +48,8 @@ func (tb *TelegramBot) SendMemeToAdmin(meme domain.Meme) error {
 	if meme.IsPhoto {
 		for _, fileID := range meme.FileIDs {
 			item := &models.InputMediaPhoto{
-				Media: fileID,
+				Media:   fileID,
+				Caption: strconv.Itoa(meme.ID),
 			}
 
 			media = append(media, item)
@@ -55,7 +57,8 @@ func (tb *TelegramBot) SendMemeToAdmin(meme domain.Meme) error {
 	} else {
 		for _, fileID := range meme.FileIDs {
 			item := &models.InputMediaVideo{
-				Media: fileID,
+				Media:   fileID,
+				Caption: strconv.Itoa(meme.ID),
 			}
 
 			media = append(media, item)
