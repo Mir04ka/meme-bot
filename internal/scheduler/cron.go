@@ -15,10 +15,10 @@ func Start(ctx context.Context, job func(context.Context) error, tb *tgbot.Teleg
 	c := cron.New(cron.WithLocation(loc))
 
 	times := []string{
-		"09:00", "10:20", "11:40",
-		"13:00", "14:20", "15:40",
-		"17:00", "18:20", "19:40",
-		"21:00", "22:20", "23:40",
+		"09:25", "11:00", "12:35",
+		"14:10", "15:45", "17:20",
+		"18:55", "20:30", "22:05",
+		"23:40",
 	}
 
 	log.Print("Starting scheduler...")

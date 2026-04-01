@@ -14,12 +14,12 @@ services:
       timeout: 60s
       retries: 5
 
-  migrate:
-    image: migrate/migrate:v4.19.1
-    volumes:
-      - ./migrations:/migrations
-    env_file:
-      - .env
+#  migrate:
+#    image: migrate/migrate:v4.19.1
+#    volumes:
+#      - ./migrations:/migrations
+#    env_file:
+#      - .env
 
   bot:
     build: .
@@ -33,6 +33,8 @@ services:
       sh -c "
       echo 'Waiting for postgres...' &&
       until pg_isready -h postgres -U ${POSTGRES_USER}; do sleep 1; done &&
+      echo 'Running migrations...' &&
+      migrate -database ${DB_STRING} -path /app/migrations up &&
       echo 'Starting bot...' &&
       ./meme-bot
       "
