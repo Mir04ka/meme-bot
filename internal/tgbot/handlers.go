@@ -2,10 +2,12 @@ package tgbot
 
 import (
 	"context"
+	"log"
 	"math"
 	"meme-bot/internal/domain"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -83,7 +85,7 @@ func (tb *TelegramBot) showMemesHandler(ctx context.Context, b *bot.Bot, _ *mode
 	}
 }
 
-func (tb *TelegramBot) showMemesLeftCountHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
+func (tb *TelegramBot) showMemesLeftCountHandler(ctx context.Context, _ *bot.Bot, _ *models.Update) {
 	count, err := tb.repo.GetNotPostedMemesCount(ctx)
 	if err != nil {
 		_ = tb.SendError(err.Error())
@@ -179,5 +181,52 @@ func (tb *TelegramBot) handler(ctx context.Context, b *bot.Bot, update *models.U
 				}
 			}
 		}
+	}
+}
+
+// Inline buttons handlers
+
+func (tb *TelegramBot) setPrioritizedHandler(ctx context.Context, b *bot.Bot, update *models.Update) {
+	_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{
+		CallbackQueryID: update.CallbackQuery.ID,
+		ShowAlert:       false,
+	})
+
+	callbackData := strings.Split(update.CallbackQuery.Data, `_`)
+
+	memePrioritized := false
+	if callbackData[0] == "setPrioritized" {
+		memePrioritized = true
+	}
+
+	memeID, err := strconv.Atoi(callbackData[1])
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	memeInstance := domain.Meme{
+		ID:          memeID,
+		FileIDs:     nil,
+		IsPhoto:     false,
+		Prioritized: memePrioritized,
+	}
+	err = tb.repo.SetPrioritized(ctx, memeInstance)
+	if err != nil {
+		_ = tb.SendError(err.Error())
+		return
+	}
+
+	markup := MemeKeyboard(memeInstance)
+
+	_, errEdit := b.EditMessageText(ctx, &bot.EditMessageTextParams{
+		ChatID:      update.CallbackQuery.Message.Message.Chat.ID,
+		MessageID:   update.CallbackQuery.Message.Message.ID,
+		Text:        callbackData[1],
+		ReplyMarkup: markup,
+	})
+	if errEdit != nil {
+		_ = tb.SendError(errEdit.Error())
+		return
 	}
 }

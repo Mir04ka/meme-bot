@@ -26,11 +26,17 @@ func New(ctx context.Context, c config.BotConfig, repo *repository.MemeRepositor
 		repo: repo,
 	}
 
-	b, err := bot.New(
-		cfg.Token,
+	opts := []bot.Option{
 		bot.WithDefaultHandler(func(ctx context.Context, b *bot.Bot, update *models.Update) {
 			tb.handler(ctx, b, update)
 		}),
+		bot.WithCallbackQueryDataHandler("setPrioritized_", bot.MatchTypePrefix, tb.setPrioritizedHandler),
+		bot.WithCallbackQueryDataHandler("setUnprioritized_", bot.MatchTypePrefix, tb.setPrioritizedHandler),
+	}
+
+	b, err := bot.New(
+		cfg.Token,
+		opts...,
 	)
 	if err != nil {
 		log.Fatalf("bot.New error: %s", err)
@@ -44,7 +50,7 @@ func New(ctx context.Context, c config.BotConfig, repo *repository.MemeRepositor
 	b.RegisterHandler(bot.HandlerTypeMessageText, "/left", bot.MatchTypeExact, tb.showMemesLeftCountHandler)
 
 	log.Println("Running bot...")
-	b.Start(ctx)
+	go b.Start(ctx)
 
 	return tb
 }

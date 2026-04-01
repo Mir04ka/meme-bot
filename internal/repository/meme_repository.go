@@ -10,4 +10,5 @@ type MemeRepository interface {
 	GetNextMemeAndMarkAsPosted(ctx context.Context) (*domain.Meme, error)
 	GetNotPostedMemes(ctx context.Context, offset int, sortDesc bool) ([]domain.Meme, error)
 	GetNotPostedMemesCount(ctx context.Context) (int, error)
+	SetPrioritized(ctx context.Context, meme domain.Meme) error
 }

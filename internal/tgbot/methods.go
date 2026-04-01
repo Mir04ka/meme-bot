@@ -48,8 +48,7 @@ func (tb *TelegramBot) SendMemeToAdmin(meme domain.Meme) error {
 	if meme.IsPhoto {
 		for _, fileID := range meme.FileIDs {
 			item := &models.InputMediaPhoto{
-				Media:   fileID,
-				Caption: strconv.Itoa(meme.ID),
+				Media: fileID,
 			}
 
 			media = append(media, item)
@@ -57,8 +56,7 @@ func (tb *TelegramBot) SendMemeToAdmin(meme domain.Meme) error {
 	} else {
 		for _, fileID := range meme.FileIDs {
 			item := &models.InputMediaVideo{
-				Media:   fileID,
-				Caption: strconv.Itoa(meme.ID),
+				Media: fileID,
 			}
 
 			media = append(media, item)
@@ -71,6 +69,18 @@ func (tb *TelegramBot) SendMemeToAdmin(meme domain.Meme) error {
 	})
 	if err != nil {
 		log.Printf("SendPhoto error: %s", err)
+		return err
+	}
+
+	markup := MemeKeyboard(meme)
+
+	_, err = tb.bot.SendMessage(tb.ctx, &bot.SendMessageParams{
+		ChatID:      cfg.AdminID,
+		Text:        strconv.Itoa(meme.ID),
+		ReplyMarkup: markup,
+	})
+	if err != nil {
+		log.Printf("SendKeyboard error: %s", err)
 		return err
 	}
 

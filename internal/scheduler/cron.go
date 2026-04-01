@@ -5,12 +5,14 @@ import (
 	"log"
 	"meme-bot/internal/tgbot"
 	"strings"
+	"time"
 
 	"github.com/robfig/cron/v3"
 )
 
 func Start(ctx context.Context, job func(context.Context) error, tb *tgbot.TelegramBot) *cron.Cron {
-	c := cron.New()
+	loc := time.FixedZone("UTC+3", 3*60*60)
+	c := cron.New(cron.WithLocation(loc))
 
 	times := []string{
 		"09:00", "10:20", "11:40",

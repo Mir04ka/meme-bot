@@ -146,3 +146,25 @@ func (r *MemeRepositoryImpl) GetNotPostedMemesCount(ctx context.Context) (int, e
 
 	return count, tx.Commit(ctx)
 }
+
+func (r *MemeRepositoryImpl) SetPrioritized(ctx context.Context, meme domain.Meme) error {
+	log.Println("Set meme priority: ", meme.ID)
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	_, err = tx.Exec(ctx, `
+		UPDATE memes
+		SET prioritized = $1
+		WHERE id = $2
+	`, meme.Prioritized, meme.ID)
+
+	if err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
+}

@@ -57,4 +57,7 @@ func main() {
 	)
 	memeService := service.New(memeRepo, telegramBot)
 	scheduler.Start(ctx, memeService.PostNextMeme, telegramBot)
+
+	<-ctx.Done()
+	log.Println("Shutting down...")
 }
