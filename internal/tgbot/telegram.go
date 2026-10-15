@@ -32,6 +32,8 @@ func New(ctx context.Context, c config.BotConfig, repo *repository.MemeRepositor
 		}),
 		bot.WithCallbackQueryDataHandler("setPrioritized_", bot.MatchTypePrefix, tb.setPrioritizedHandler),
 		bot.WithCallbackQueryDataHandler("setUnprioritized_", bot.MatchTypePrefix, tb.setPrioritizedHandler),
+		bot.WithCallbackQueryDataHandler("page_", bot.MatchTypePrefix, tb.pageCallbackHandler),
+		bot.WithCallbackQueryDataHandler("noop", bot.MatchTypeExact, tb.noopCallbackHandler),
 	}
 
 	b, err := bot.New(

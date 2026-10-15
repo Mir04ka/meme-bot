@@ -2,8 +2,8 @@ package tgbot
 
 import (
 	"context"
+	"fmt"
 	"log"
-	"math"
 	"meme-bot/internal/domain"
 	"sort"
 	"strconv"
@@ -12,6 +12,8 @@ import (
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 )
+
+const pageSize = 5
 
 func (tb *TelegramBot) groupHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
 	prevGroup, prevIsPhoto := domain.OpenGroup()
@@ -68,19 +70,104 @@ func (tb *TelegramBot) closeGroupHandler(ctx context.Context, b *bot.Bot, _ *mod
 }
 
 func (tb *TelegramBot) showMemesHandler(ctx context.Context, b *bot.Bot, _ *models.Update) {
-	memes, err := tb.repo.GetNotPostedMemes(ctx, 0, true)
+	tb.renderMemesPage(ctx, b, 1, 0)
+}
+
+func (tb *TelegramBot) renderMemesPage(ctx context.Context, b *bot.Bot, page int, prevNavMsgID int) {
+	count, err := tb.repo.GetNotPostedMemesCount(ctx)
 	if err != nil {
 		_ = tb.SendError(err.Error())
+		return
 	}
 
-	if len(memes) > 0 {
-		for _, meme := range memes {
-			_ = tb.SendMemeToAdmin(meme)
-		}
-	} else {
+	if count == 0 {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: cfg.AdminID,
-			Text:   "No not posted memes left",
+			Text:   "Нет неопубликованных мемов",
+		})
+		return
+	}
+
+	totalPages := (count + pageSize - 1) / pageSize
+	if page < 1 {
+		page = 1
+	}
+	if page > totalPages {
+		page = totalPages
+	}
+
+	offset := (page - 1) * pageSize
+	memes, err := tb.repo.GetNotPostedMemes(ctx, pageSize, offset)
+	if err != nil {
+		_ = tb.SendError("Ошибка получения мемов: " + err.Error())
+		return
+	}
+
+	// Деактивируем кнопки предыдущего сообщения пагинации
+	if prevNavMsgID != 0 {
+		_, _ = b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
+			ChatID:    cfg.AdminID,
+			MessageID: prevNavMsgID,
+			ReplyMarkup: &models.InlineKeyboardMarkup{
+				InlineKeyboard: [][]models.InlineKeyboardButton{},
+			},
+		})
+	}
+
+	for _, meme := range memes {
+		if err := tb.SendMemeToAdmin(meme); err != nil {
+			log.Printf("SendMemeToAdmin error: %v", err)
+		}
+	}
+
+	markup := PaginationKeyboard(page, totalPages)
+	_, err = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID:      cfg.AdminID,
+		Text:        fmt.Sprintf("📄 Страница %d из %d (Всего в очереди: %d)", page, totalPages, count),
+		ReplyMarkup: markup,
+	})
+	if err != nil {
+		log.Printf("Send pagination message error: %v", err)
+	}
+}
+
+func (tb *TelegramBot) pageCallbackHandler(ctx context.Context, b *bot.Bot, update *models.Update) {
+	if update.CallbackQuery == nil {
+		return
+	}
+
+	_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{
+		CallbackQueryID: update.CallbackQuery.ID,
+		ShowAlert:       false,
+	})
+
+	data := update.CallbackQuery.Data
+	if data == "no_op" {
+		return
+	}
+
+	parts := strings.Split(data, "_")
+	if len(parts) != 2 {
+		return
+	}
+
+	targetPage, err := strconv.Atoi(parts[1])
+	if err != nil {
+		return
+	}
+
+	prevMsgID := 0
+	if update.CallbackQuery.Message.Message != nil {
+		prevMsgID = update.CallbackQuery.Message.Message.ID
+	}
+
+	tb.renderMemesPage(ctx, b, targetPage, prevMsgID)
+}
+
+func (tb *TelegramBot) noopCallbackHandler(ctx context.Context, b *bot.Bot, update *models.Update) {
+	if update.CallbackQuery != nil {
+		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{
+			CallbackQueryID: update.CallbackQuery.ID,
 		})
 	}
 }
@@ -89,11 +176,12 @@ func (tb *TelegramBot) showMemesLeftCountHandler(ctx context.Context, _ *bot.Bot
 	count, err := tb.repo.GetNotPostedMemesCount(ctx)
 	if err != nil {
 		_ = tb.SendError(err.Error())
+		return
 	}
 
-	days := math.Floor(float64(count) / 7.0)
+	days := float64(count) / 4.0
 
-	_ = tb.SendError("Memes left: " + strconv.Itoa(count) + " (" + strconv.Itoa(int(days)) + " days)")
+	_ = tb.SendError(fmt.Sprintf("Memes left: %d (%.1f days)", count, days))
 }
 
 func (tb *TelegramBot) handler(ctx context.Context, b *bot.Bot, update *models.Update) {

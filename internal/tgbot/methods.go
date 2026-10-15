@@ -10,23 +10,36 @@ import (
 )
 
 func (tb *TelegramBot) PostMeme(meme *domain.Meme) error {
+	if len(meme.FileIDs) == 0 {
+		return nil
+	}
+
+	if len(meme.FileIDs) == 1 {
+		fileID := meme.FileIDs[0]
+		if meme.IsPhoto {
+			_, err := tb.bot.SendPhoto(tb.ctx, &bot.SendPhotoParams{
+				ChatID: cfg.ChannelID,
+				Photo:  &models.InputFileString{Data: fileID},
+			})
+			return err
+		}
+
+		_, err := tb.bot.SendVideo(tb.ctx, &bot.SendVideoParams{
+			ChatID: cfg.ChannelID,
+			Video:  &models.InputFileString{Data: fileID},
+		})
+		return err
+	}
+
 	var media []models.InputMedia
 
 	if meme.IsPhoto {
 		for _, fileID := range meme.FileIDs {
-			item := &models.InputMediaPhoto{
-				Media: fileID,
-			}
-
-			media = append(media, item)
+			media = append(media, &models.InputMediaPhoto{Media: fileID})
 		}
 	} else {
 		for _, fileID := range meme.FileIDs {
-			item := &models.InputMediaVideo{
-				Media: fileID,
-			}
-
-			media = append(media, item)
+			media = append(media, &models.InputMediaVideo{Media: fileID})
 		}
 	}
 
@@ -34,47 +47,56 @@ func (tb *TelegramBot) PostMeme(meme *domain.Meme) error {
 		ChatID: cfg.ChannelID,
 		Media:  media,
 	})
-	if err != nil {
-		log.Printf("SendPhoto error: %s", err)
-		return err
-	}
-
-	return nil
+	return err
 }
 
 func (tb *TelegramBot) SendMemeToAdmin(meme domain.Meme) error {
-	var media []models.InputMedia
-
-	if meme.IsPhoto {
-		for _, fileID := range meme.FileIDs {
-			item := &models.InputMediaPhoto{
-				Media: fileID,
-			}
-
-			media = append(media, item)
-		}
-	} else {
-		for _, fileID := range meme.FileIDs {
-			item := &models.InputMediaVideo{
-				Media: fileID,
-			}
-
-			media = append(media, item)
-		}
+	if len(meme.FileIDs) == 0 {
+		return nil
 	}
 
-	_, err := tb.bot.SendMediaGroup(tb.ctx, &bot.SendMediaGroupParams{
-		ChatID: cfg.AdminID,
-		Media:  media,
-	})
-	if err != nil {
-		log.Printf("SendPhoto error: %s", err)
-		return err
+	if len(meme.FileIDs) == 1 {
+		fileID := meme.FileIDs[0]
+		if meme.IsPhoto {
+			_, err := tb.bot.SendPhoto(tb.ctx, &bot.SendPhotoParams{
+				ChatID: cfg.AdminID,
+				Photo:  &models.InputFileString{Data: fileID},
+			})
+			if err != nil {
+				return err
+			}
+		} else {
+			_, err := tb.bot.SendVideo(tb.ctx, &bot.SendVideoParams{
+				ChatID: cfg.AdminID,
+				Video:  &models.InputFileString{Data: fileID},
+			})
+			if err != nil {
+				return err
+			}
+		}
+	} else {
+		var media []models.InputMedia
+		if meme.IsPhoto {
+			for _, fileID := range meme.FileIDs {
+				media = append(media, &models.InputMediaPhoto{Media: fileID})
+			}
+		} else {
+			for _, fileID := range meme.FileIDs {
+				media = append(media, &models.InputMediaVideo{Media: fileID})
+			}
+		}
+
+		_, err := tb.bot.SendMediaGroup(tb.ctx, &bot.SendMediaGroupParams{
+			ChatID: cfg.AdminID,
+			Media:  media,
+		})
+		if err != nil {
+			return err
+		}
 	}
 
 	markup := MemeKeyboard(meme)
-
-	_, err = tb.bot.SendMessage(tb.ctx, &bot.SendMessageParams{
+	_, err := tb.bot.SendMessage(tb.ctx, &bot.SendMessageParams{
 		ChatID:      cfg.AdminID,
 		Text:        strconv.Itoa(meme.ID),
 		ReplyMarkup: markup,
