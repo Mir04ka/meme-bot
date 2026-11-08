@@ -2,9 +2,11 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"log"
 	"meme-bot/internal/domain"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -46,8 +48,7 @@ func (r *MemeRepositoryImpl) GetNextMemeAndMarkAsPosted(ctx context.Context) (*d
 	}
 	defer tx.Rollback(ctx)
 
-	var isPhotoGroup bool
-	var memeGroup []string
+	var meme domain.Meme
 
 	err = tx.QueryRow(ctx, `
 		UPDATE memes
@@ -59,47 +60,28 @@ func (r *MemeRepositoryImpl) GetNextMemeAndMarkAsPosted(ctx context.Context) (*d
 		  LIMIT 1
 		  FOR UPDATE
 		)
-		RETURNING file_ids, is_photo;
-	`).Scan(&memeGroup, &isPhotoGroup)
+		RETURNING id, file_ids, is_photo, prioritized;
+	`).Scan(&meme.ID, &meme.FileIDs, &meme.IsPhoto, &meme.Prioritized)
 
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
 		return nil, err
 	}
 
-	memeInstance := &domain.Meme{
-		ID:          0,
-		FileIDs:     memeGroup,
-		IsPhoto:     isPhotoGroup,
-		Prioritized: false,
-	}
-
-	return memeInstance, tx.Commit(ctx)
+	return &meme, tx.Commit(ctx)
 }
 
-func (r *MemeRepositoryImpl) GetNotPostedMemes(ctx context.Context, offset int, sortDesc bool) ([]domain.Meme, error) {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback(ctx)
-
+func (r *MemeRepositoryImpl) GetNotPostedMemes(ctx context.Context, limit, offset int) ([]domain.Meme, error) {
 	query := `
 		SELECT id, file_ids, is_photo, prioritized FROM memes
-		WHERE posted = FALSE AND id > $1
-		ORDER BY id ASC
-		LIMIT 5
+		WHERE posted = FALSE
+		ORDER BY prioritized DESC, id ASC
+		LIMIT $1 OFFSET $2
 	`
 
-	if sortDesc {
-		query = `
-		SELECT id, file_ids, is_photo, prioritized FROM memes
-		WHERE posted = FALSE AND id > $1
-		ORDER BY id DESC 
-		LIMIT 5
-	`
-	}
-
-	rows, err := tx.Query(ctx, query, offset)
+	rows, err := r.pool.Query(ctx, query, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -119,23 +101,13 @@ func (r *MemeRepositoryImpl) GetNotPostedMemes(ctx context.Context, offset int, 
 		return nil, err
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return nil, err
-	}
-
 	return memes, nil
 }
 
 func (r *MemeRepositoryImpl) GetNotPostedMemesCount(ctx context.Context) (int, error) {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback(ctx)
-
 	var count int
 
-	err = tx.QueryRow(ctx, `
+	err := r.pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM memes
 		WHERE posted = FALSE
 	`).Scan(&count)
@@ -144,7 +116,7 @@ func (r *MemeRepositoryImpl) GetNotPostedMemesCount(ctx context.Context) (int, e
 		return 0, err
 	}
 
-	return count, tx.Commit(ctx)
+	return count, nil
 }
 
 func (r *MemeRepositoryImpl) SetPrioritized(ctx context.Context, meme domain.Meme) error {

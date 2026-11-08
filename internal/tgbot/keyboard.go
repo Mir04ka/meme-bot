@@ -1,6 +1,7 @@
 package tgbot
 
 import (
+	"fmt"
 	"meme-bot/internal/domain"
 	"strconv"
 
@@ -15,13 +16,60 @@ func MemeKeyboard(meme domain.Meme) models.InlineKeyboardMarkup {
 
 	return models.InlineKeyboardMarkup{
 		InlineKeyboard: [][]models.InlineKeyboardButton{
-			{
-				{Text: "⏪", CallbackData: "btn1"},
-				{Text: "◀️", CallbackData: "btn1"},
-				prior,
-				{Text: "▶️", CallbackData: "btn1"},
-				{Text: "⏩", CallbackData: "btn1"},
-			},
+			{prior},
 		},
+	}
+}
+
+func PaginationKeyboard(page int, totalPages int) models.InlineKeyboardMarkup {
+	var buttons []models.InlineKeyboardButton
+
+	if page > 1 {
+		buttons = append(buttons, models.InlineKeyboardButton{
+			Text:         "⏪ 1",
+			CallbackData: "page_1",
+		})
+		buttons = append(buttons, models.InlineKeyboardButton{
+			Text:         "◀️",
+			CallbackData: fmt.Sprintf("page_%d", page-1),
+		})
+	} else {
+		buttons = append(buttons, models.InlineKeyboardButton{
+			Text:         "·",
+			CallbackData: "no_op",
+		})
+		buttons = append(buttons, models.InlineKeyboardButton{
+			Text:         "·",
+			CallbackData: "no_op",
+		})
+	}
+
+	buttons = append(buttons, models.InlineKeyboardButton{
+		Text:         fmt.Sprintf("%d / %d", page, totalPages),
+		CallbackData: "noop",
+	})
+
+	if page < totalPages {
+		buttons = append(buttons, models.InlineKeyboardButton{
+			Text:         "▶️",
+			CallbackData: fmt.Sprintf("page_%d", page+1),
+		})
+		buttons = append(buttons, models.InlineKeyboardButton{
+			Text:         fmt.Sprintf("%d ⏩", totalPages),
+			CallbackData: fmt.Sprintf("page_%d", totalPages),
+		})
+	} else {
+		buttons = append(buttons, models.InlineKeyboardButton{
+			Text:         "·",
+			CallbackData: "noop",
+		})
+		buttons = append(buttons, models.InlineKeyboardButton{
+			Text:         "·",
+			CallbackData: "noop",
+		})
+	}
+
+	return models.InlineKeyboardMarkup{
+		InlineKeyboard: [][]models.InlineKeyboardButton{buttons},
 	}
 }
